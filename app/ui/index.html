@@ -21,8 +21,46 @@
 <footer>
   <span id="count" role="status"></span>
   <span id="keys"><kbd>↩</kbd> 開く <kbd>⌘↩</kbd> Finderで表示 <kbd>⌘Y</kbd> プレビュー <kbd>⇧⌘C</kbd> パスをコピー</span>
+  <button type="button" id="help">使い方</button>
   <button type="button" id="rescan">再スキャン</button>
   <button type="button" id="settings">設定</button>
 </footer>
+<dialog id="guide" aria-labelledby="guide-title">
+  <section data-page="welcome">
+    <h1 id="guide-title">Zenbuへようこそ</h1>
+    <p>名前の一部を打つだけで、Macの中のファイルが全部見つかります。</p>
+    <ul>
+      <li><b>読むのは</b> 名前・場所・日付・サイズだけ</li>
+      <li><b>しないこと</b> 中身を読む、変更する、外へ送信する</li>
+    </ul>
+    <div class="buttons"><button type="button" class="primary" data-go="next">次へ</button></div>
+  </section>
+  <section data-page="permission">
+    <h1>許可は1つだけ</h1>
+    <p>macOSは、書類・写真・ミュージックなどを1つずつ確認します。「フルディスクアクセス」をオンにすると、まとめて許可できます。</p>
+    <ol>
+      <li>下のボタンでシステム設定を開く</li>
+      <li>一覧の<b>Zenbu</b>をオンにする<small>一覧になければ「＋」から、アプリケーションのZenbuを追加</small></li>
+      <li>「終了して再度開く」を選ぶ<small>表示されなければ、⌘Qで終了して開き直す</small></li>
+    </ol>
+    <div class="buttons">
+      <button type="button" data-go="later">スキップ</button>
+      <button type="button" class="primary" data-go="settings">システム設定を開く</button>
+    </div>
+    <p class="foot">オンにすると自動で次へ進みます。スキップした場合、検索できる場所は限られます（書類・デスクトップ・写真などは対象外）。あとからいつでも許可できます。</p>
+  </section>
+  <section data-page="tips">
+    <h1>使い方</h1>
+    <dl>
+      <dt>見積 2026</dt><dd>両方を含む</dd>
+      <dt>ガイド</dt><dd>「がいど」「ｶﾞｲﾄﾞ」も見つかる</dd>
+      <dt>ext:pdf dm:先週</dt><dd>先週変更したPDF</dd>
+      <dt>size:&gt;100mb</dt><dd>100MBより大きい</dd>
+      <dt>!下書き</dt><dd>含まない</dd>
+    </dl>
+    <p>どのアプリからでも <kbd id="hotkey"></kbd> で呼び出し、<kbd>↩</kbd> で開き、<kbd>⌘↩</kbd> でFinderに表示します。</p>
+    <div class="buttons"><button type="button" class="primary" data-go="done">検索をはじめる</button></div>
+  </section>
+</dialog>
 </body>
 </html>

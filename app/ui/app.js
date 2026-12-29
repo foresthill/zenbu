@@ -4,6 +4,7 @@
 const invoke = window.__TAURI__.core.invoke;
 const $ = (id) => document.getElementById(id);
 const [input, list, space, empty] = ["q", "list", "space", "empty"].map($);
+const guide = $("guide");
 const ROW = 26;
 const PAGE = 1000;
 
@@ -186,7 +187,7 @@ input.addEventListener("input", () => search(false));
 
 document.addEventListener("keydown", (e) => {
   // 229: WebKit reports the Enter that confirms an IME conversion this way.
-  if (e.isComposing || e.keyCode === 229) return;
+  if (e.isComposing || e.keyCode === 229 || guide.open) return;
   const cmd = e.metaKey || e.ctrlKey;
   const page = Math.max(1, Math.floor(list.clientHeight / ROW) - 1);
   const onButton = e.target instanceof HTMLButtonElement;
@@ -237,6 +238,7 @@ $("head").addEventListener("click", (e) => {
 $("rescan").onclick = () => invoke("rescan");
 $("settings").onclick = () => act("settings");
 window.addEventListener("focus", () => {
+  if (guide.open) return;
   input.focus();
   input.select();
 });
@@ -262,12 +264,70 @@ setInterval(() => poll().catch((e) => notice(String(e))), 500);
 poll().catch((e) => notice(String(e)));
 search(false);
 
-invoke("has_full_disk_access").then((ok) => {
-  if (!ok) {
-    notice(
-      "「フルディスクアクセス」を許可すると、書類やデスクトップを含むすべてのファイルを検索できます。許可した後、Zenbuを再起動してください。",
-      "システム設定を開く",
-      () => act("permission"),
-    );
+// ---- Welcome guide. Nothing protected is read before it has been answered.
+
+let waiting = null;
+
+function openGuide(page) {
+  for (const s of guide.querySelectorAll("section")) s.hidden = s.dataset.page !== page;
+  if (!guide.open) guide.showModal();
+  guide.querySelector("section:not([hidden]) .primary").focus();
+  clearInterval(waiting);
+  if (page === "permission") {
+    localStorage.asked = "1";
+    waiting = setInterval(async () => {
+      if (guide.open && (await invoke("access")).allowed) {
+        clearInterval(waiting);
+        $("notice").hidden = true;
+        await invoke("start");
+        openGuide("tips");
+      }
+    }, 1000);
   }
+}
+
+/** Search without the protected places, and keep saying so. */
+async function startLimited() {
+  await invoke("start");
+  notice("書類・デスクトップ・写真などを除いて検索しています。", "すべて検索する", () => openGuide("permission"));
+}
+
+const go = {
+  next: async () => openGuide((await invoke("access")).allowed ? "tips" : "permission"),
+  settings: () => act("permission"),
+  later: async () => {
+    localStorage.limited = "1";
+    openGuide("tips");
+    await startLimited();
+  },
+  done: () => {
+    localStorage.welcomed = "1";
+    guide.close();
+    input.focus();
+  },
+};
+guide.addEventListener("click", (e) => {
+  const step = go[e.target.dataset.go];
+  if (step) Promise.resolve(step()).catch((err) => notice(String(err)));
 });
+guide.addEventListener("cancel", (e) => {
+  // Escape leaves the tips; the permission question needs an answer.
+  e.preventDefault();
+  if (!guide.querySelector("[data-page=tips]").hidden) go.done();
+});
+$("help").onclick = () => openGuide("tips");
+
+async function begin() {
+  const { allowed, hotkey } = await invoke("access");
+  const symbols = { Alt: "⌥", Option: "⌥", Shift: "⇧", Control: "⌃", Ctrl: "⌃", Command: "⌘", Cmd: "⌘", Super: "⌘" };
+  $("hotkey").textContent = hotkey.split("+").map((k) => symbols[k] ?? k).join("");
+  if (allowed) {
+    if (!localStorage.welcomed) openGuide(localStorage.asked ? "tips" : "welcome");
+  } else if (localStorage.limited) {
+    await startLimited();
+    if (!localStorage.welcomed) openGuide("tips");
+  } else {
+    openGuide(localStorage.asked ? "permission" : "welcome");
+  }
+}
+begin().catch((e) => notice(String(e)));

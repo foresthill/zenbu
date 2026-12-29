@@ -4321,8 +4321,9 @@ dependencies = [
 
 [[package]]
 name = "zenbu-app"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
+ "serde",
  "tauri",
  "tauri-build",
  "tauri-plugin-global-shortcut",
@@ -4331,7 +4332,7 @@ dependencies = [
 
 [[package]]
 name = "zenbu-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "chrono",
  "crc32fast",

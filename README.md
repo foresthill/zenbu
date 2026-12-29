@@ -11,7 +11,7 @@ Windowsの[Everything](https://www.voidtools.com/)のように、打った瞬間
 
 ## 入手（Apple Silicon）
 
-Actionsの最新の成功した実行から `Zenbu-mac` をダウンロードし、中のdmgを開いて「アプリケーション」に入れる。Developer ID署名とAppleの公証済み。
+Actionsの最新の成功した実行から `Zenbu-mac` をダウンロードし、中のdmgを開いて「アプリケーション」に入れる。Developer ID署名とAppleの公証済み。初回は画面のガイドに沿って「フルディスクアクセス」を1つ許可する。
 
 ## ビルド（macOS 12以降）
 
@@ -21,7 +21,7 @@ Actionsの最新の成功した実行から `Zenbu-mac` をダウンロードし
 cd app/src-tauri && npx @tauri-apps/cli@2 build
 ```
 
-`target/release/bundle/macos/Zenbu.app` ができる。初回起動後、システム設定 → プライバシーとセキュリティ → フルディスクアクセス で許可して再起動する。
+`target/release/bundle/macos/Zenbu.app` ができる。
 
 ## 検索のしかた
 

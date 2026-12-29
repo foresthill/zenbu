@@ -61,7 +61,7 @@ try {
   await page.exposeFunction("bridge", (cmd, a) => {
     if (cmd === "search") return ask(JSON.stringify(a.request));
     if (cmd === "status") return ask("status");
-    if (cmd === "has_full_disk_access") return access;
+    if (cmd === "access") return { allowed: access, hotkey: "Alt+Shift+Space" };
     acts.push(cmd === "act" ? [a.action, a.path] : [cmd]);
   });
   await page.addInitScript(() => {
@@ -75,6 +75,16 @@ try {
     console.log(`ok  ${what}`);
   };
 
+  await step("first run with permission: welcome, tips, search", async () => {
+    await page.click("[data-go=next]");
+    assert.equal(await page.textContent("#hotkey"), "⌥⇧Space");
+    if (shots) await page.screenshot({ path: path.join(shots, "tips.png") });
+    await page.click("[data-go=done]");
+    await page.reload();
+    await page.waitForTimeout(200);
+    assert.equal(await page.locator("#guide[open]").count(), 0);
+    assert.deepEqual(acts.splice(0), []);
+  });
   await step("one spelling finds all spellings; Library comes last", async () => {
     await page.fill("#q", "ガイド");
     await count(5);
@@ -142,17 +152,37 @@ try {
     await page.waitForTimeout(50);
     assert.deepEqual(acts.splice(0), [["hide"]]);
   });
-  await step("missing Full Disk Access is explained (dark, narrow)", async () => {
+  await step("first run without permission: nothing is scanned until answered (dark, narrow)", async () => {
     access = false;
+    await page.evaluate(() => localStorage.clear());
     await page.emulateMedia({ colorScheme: "dark" });
-    await page.setViewportSize({ width: 620, height: 420 });
+    await page.setViewportSize({ width: 620, height: 520 });
     await page.reload();
-    await page.fill("#q", "ガイド");
-    await count(5);
-    await page.click("#notice button");
-    await page.waitForTimeout(50);
+    await page.click("[data-go=next]");
+    await page.keyboard.press("Escape");
+    await page.waitForSelector("[data-page=permission]:not([hidden])");
+    if (shots) await page.screenshot({ path: path.join(shots, "permission.png") });
+    await page.click("[data-go=settings]");
+    await page.waitForTimeout(100);
     assert.deepEqual(acts.splice(0).map((a) => a[0]), ["permission"]);
-    if (shots) await page.screenshot({ path: path.join(shots, "dark.png") });
+  });
+  await step("choosing later searches the rest, says so, and remembers", async () => {
+    await page.click("[data-go=later]");
+    await page.click("[data-go=done]");
+    await page.waitForTimeout(100);
+    assert.deepEqual(acts.splice(0), [["start"]]);
+    await page.reload();
+    await page.waitForSelector("#notice:not([hidden])");
+    assert.match(await page.textContent("#notice"), /除いて検索/);
+    assert.equal(await page.locator("#guide[open]").count(), 0);
+    assert.deepEqual(acts.splice(0), [["start"]]);
+  });
+  await step("granting permission is noticed by itself", async () => {
+    await page.click("#notice button");
+    access = true;
+    await page.waitForSelector("[data-page=tips]:not([hidden])");
+    assert.deepEqual(acts.splice(0), [["start"]]);
+    assert.ok(await page.locator("#notice").isHidden());
   });
   assert.deepEqual(problems, []);
   console.log("UI check passed");

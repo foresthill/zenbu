@@ -1,6 +1,7 @@
 pub mod engine;
 pub mod fold;
 pub mod index;
+pub mod privacy;
 pub mod query;
 pub mod scan;
 pub mod search;

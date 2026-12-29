@@ -1,6 +1,6 @@
 [package]
 name = "zenbu-app"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 license = "MIT"
 
@@ -8,6 +8,7 @@ license = "MIT"
 tauri-build = "2"
 
 [dependencies]
+serde = { version = "1", features = ["derive"] }
 tauri = "2"
 tauri-plugin-global-shortcut = "2"
 zenbu-core = { path = "../../core" }

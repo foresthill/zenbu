@@ -1,29 +1,67 @@
+use std::path::Path;
 use std::process::{Command, Stdio};
+use std::sync::RwLock;
 use tauri::{AppHandle, Manager, RunEvent, State, WindowEvent};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
-use zenbu_core::{engine::checked_path, Config, Engine, Request, Response, Status};
+use zenbu_core::{engine, engine::checked_path, privacy, Config, Engine, Request, Response, Status};
 
 struct App {
-    engine: Result<Engine, String>,
+    /// `None` until the user has answered the welcome screen.
+    engine: RwLock<Option<Result<Engine, String>>>,
     notice: Option<String>,
     config: Config,
 }
 
+impl App {
+    /// (Re)starts the engine. Without permission it stays out of protected places.
+    fn start(&self) {
+        let mut slot = self.engine.write().unwrap();
+        if let Some(Ok(old)) = slot.take() {
+            old.stop();
+        }
+        let config = self.config.clone();
+        let config = if allowed(&config) { config } else { privacy::without_protected(config, Path::new(&engine::home())) };
+        *slot = Some(Engine::start(config).map_err(|e| format!("起動できません: {e}")));
+    }
+}
+
+fn allowed(config: &Config) -> bool {
+    has_full_disk_access() || !privacy::needs_permission(config, Path::new(&engine::home()))
+}
+
 // Commands run off the main thread so the window never waits for them.
+
+#[derive(serde::Serialize)]
+struct Access {
+    allowed: bool,
+    hotkey: String,
+}
+
+#[tauri::command(async)]
+fn access(app: State<App>) -> Access {
+    Access { allowed: allowed(&app.config), hotkey: app.config.hotkey.clone() }
+}
+
+#[tauri::command(async)]
+fn start(app: State<App>) {
+    app.start();
+}
 
 #[tauri::command(async)]
 fn search(app: State<App>, request: Request) -> Response {
-    match &app.engine {
-        Ok(e) => e.search(&request),
-        Err(e) => Response { error: Some(e.clone()), ..Default::default() },
+    match &*app.engine.read().unwrap() {
+        Some(Ok(e)) => e.search(&request),
+        Some(Err(e)) => Response { error: Some(e.clone()), ..Default::default() },
+        None => Response::default(),
     }
 }
 
 #[tauri::command(async)]
 fn status(app: State<App>) -> Status {
-    let mut s = match &app.engine {
-        Ok(e) => e.status(),
-        Err(e) => Status { error: Some(e.clone()), ..Default::default() },
+    let mut s = match &*app.engine.read().unwrap() {
+        Some(Ok(e)) => e.status(),
+        Some(Err(e)) => Status { error: Some(e.clone()), ..Default::default() },
+        None => Status::default(),
     };
     s.error = s.error.or_else(|| app.notice.clone());
     s
@@ -31,7 +69,7 @@ fn status(app: State<App>) -> Status {
 
 #[tauri::command(async)]
 fn rescan(app: State<App>) {
-    if let Ok(e) = &app.engine {
+    if let Some(Ok(e)) = &*app.engine.read().unwrap() {
         e.rescan();
     }
 }
@@ -70,13 +108,13 @@ fn run(program: &str, args: &[&str]) -> Result<(), String> {
 }
 
 /// Without Full Disk Access macOS hides parts of the home folder from us.
-/// This file always exists and is readable only with that permission.
-#[tauri::command(async)]
+/// This file always exists and is readable only with that permission. Trying
+/// raises no dialog, and makes macOS list Zenbu in the settings.
 fn has_full_disk_access() -> bool {
     if !cfg!(target_os = "macos") {
         return true;
     }
-    let probe = format!("{}/Library/Application Support/com.apple.TCC/TCC.db", zenbu_core::engine::home());
+    let probe = format!("{}/Library/Application Support/com.apple.TCC/TCC.db", engine::home());
     !matches!(std::fs::File::open(probe), Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied)
 }
 
@@ -128,8 +166,11 @@ fn main() {
             if let Err(e) = app.global_shortcut().register(config.hotkey.as_str()) {
                 notice.get_or_insert(format!("ホットキー {} を登録できません: {e}", config.hotkey));
             }
-            let engine = Engine::start(config.clone()).map_err(|e| format!("起動できません: {e}"));
-            app.manage(App { engine, notice, config });
+            let state = App { engine: RwLock::new(None), notice, config };
+            if allowed(&state.config) {
+                state.start();
+            }
+            app.manage(state);
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -141,13 +182,15 @@ fn main() {
                 }
             }
         })
-        .invoke_handler(tauri::generate_handler![search, status, rescan, act, has_full_disk_access, hide])
+        .invoke_handler(tauri::generate_handler![access, start, search, status, rescan, act, hide])
         .build(tauri::generate_context!())
         .expect("failed to start")
         .run(|app, event| match event {
             RunEvent::Exit => {
-                if let Some(App { engine: Ok(e), .. }) = app.try_state::<App>().as_deref() {
-                    e.stop();
+                if let Some(app) = app.try_state::<App>() {
+                    if let Some(Ok(e)) = &*app.engine.read().unwrap() {
+                        e.stop();
+                    }
                 }
             }
             #[cfg(target_os = "macos")]
