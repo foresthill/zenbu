@@ -1,0 +1,43 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/verify.sh
+      - name: UI check
+        run: |
+          npm install --no-save --no-package-lock playwright@1
+          npx playwright install --with-deps chromium
+          node scripts/ui-check.mjs
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/verify.sh
+      - name: Build Zenbu.app
+        working-directory: app/src-tauri
+        run: |
+          cargo clippy -p zenbu-app -- -D warnings
+          npx -y @tauri-apps/cli@2 build
+      - name: The app starts, indexes and stays up
+        run: |
+          export ZENBU_DATA_DIR=$(mktemp -d)
+          printf '{"roots":["/usr/share"]}' > "$ZENBU_DATA_DIR/config.json"
+          target/release/bundle/macos/Zenbu.app/Contents/MacOS/zenbu-app & app=$!
+          for _ in $(seq 60); do [ -s "$ZENBU_DATA_DIR/index.bin" ] && break; sleep 1; done
+          kill -0 $app
+          target/release/zenbu search 'ext:txt' | head -3
+          test -s "$ZENBU_DATA_DIR/index.bin"
+          kill $app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Zenbu-mac
+          path: target/release/bundle/dmg/*.dmg

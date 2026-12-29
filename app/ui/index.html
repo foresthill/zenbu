@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>Zenbu</title>
+<link rel="stylesheet" href="style.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<header>
+  <input id="q" type="text" placeholder="ファイル名で検索" aria-label="検索" aria-controls="list" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" autofocus>
+</header>
+<div id="notice" hidden><span></span><button type="button"></button></div>
+<div id="head" class="row">
+  <button type="button" data-sort="name">名前</button>
+  <button type="button" data-sort="path">場所</button>
+  <button type="button" data-sort="modified">変更日</button>
+  <button type="button" data-sort="size">サイズ</button>
+</div>
+<main id="list" role="listbox" aria-label="検索結果"><div id="space"></div><p id="empty" hidden></p></main>
+<footer>
+  <span id="count" role="status"></span>
+  <span id="keys"><kbd>↩</kbd> 開く <kbd>⌘↩</kbd> Finderで表示 <kbd>⌘Y</kbd> プレビュー <kbd>⇧⌘C</kbd> パスをコピー</span>
+  <button type="button" id="rescan">再スキャン</button>
+  <button type="button" id="settings">設定</button>
+</footer>
+</body>
+</html>
