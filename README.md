@@ -11,7 +11,7 @@ Windowsの[Everything](https://www.voidtools.com/)のように、打った瞬間
 
 ## 入手（Apple Silicon）
 
-Actionsの最新の成功した実行から `Zenbu-mac` をダウンロードし、中のdmgを開いて「アプリケーション」に入れる。公証前なので、初回は「システム設定 → プライバシーとセキュリティ → このまま開く」で許可する。
+Actionsの最新の成功した実行から `Zenbu-mac` をダウンロードし、中のdmgを開いて「アプリケーション」に入れる。Developer ID署名とAppleの公証済み。
 
 ## ビルド（macOS 12以降）
 
