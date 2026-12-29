@@ -11,7 +11,9 @@ description: Zenbuの変更が本当に動くことを確かめる。コード�
    - Mac: `cd app/src-tauri && npx @tauri-apps/cli@2 build` でできた `Zenbu.app` を開く
    - Linux: `cargo build --release -p zenbu-app && scripts/smoke.sh out.png`
 
-Macでしか確かめられないもの（変えたら実機で確認し、できなければ「未確認」と報告する）:
-FSEventsの追従、⌥⇧Space、Quick Look、フルディスクアクセス、iCloudの未ダウンロードファイルが取得されないこと。
+変更の追従（FSEvents）とアプリの起動は、push後にCIのmacジョブが確かめる。
+
+人の手とMac実機が要るもの（変えたら実機で確認し、できなければ「未確認」と報告する）:
+⌥⇧Space、Quick Look、フルディスクアクセス、iCloudの未ダウンロードファイルが取得されないこと。
 
 ベンチは他の重い処理と同時に走らせない。数字が2倍以上ぶれる。
