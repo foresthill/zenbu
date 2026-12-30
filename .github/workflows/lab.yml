@@ -1,0 +1,20 @@
+name: lab
+on:
+  push:
+    branches: [lab-analogy]
+permissions:
+  contents: read
+jobs:
+  models:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q torch --index-url https://download.pytorch.org/whl/cpu && pip install -q sentence-transformers sentencepiece protobuf
+      - run: python lab/models.py
+  apple:
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: swiftc -O lab/apple.swift -o /tmp/apple && /tmp/apple
