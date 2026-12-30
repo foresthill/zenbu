@@ -52,4 +52,6 @@ cd app/src-tauri && npx @tauri-apps/cli@2 build
 
 `scripts/verify.sh --ui` ですべて確認できる。方針は [CLAUDE.md](CLAUDE.md)、安全性は [脅威モデル](docs/THREAT_MODEL.md)。
 
-MIT License
+参加のしかたは [CONTRIBUTING.md](CONTRIBUTING.md)、脆弱性の報告は [SECURITY.md](SECURITY.md)。
+
+MIT License。同梱する他のソフトウェアの表記は [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt)。

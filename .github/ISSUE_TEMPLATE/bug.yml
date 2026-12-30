@@ -1,0 +1,23 @@
+name: 見つからない・動かない
+description: 検索に出てこないファイルや、不具合の報告
+body:
+  - type: markdown
+    attributes:
+      value: "**本物のファイル名や画面は貼らないでください。** 同じ書き方の架空の名前に置き換えてください（例：`御見積書_山田様.pdf` → `御見積書_花子様.pdf`）。"
+  - type: textarea
+    id: what
+    attributes:
+      label: 何が起きましたか
+      description: 打った言葉、出てほしかったもの、実際に出たもの
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes: { label: Zenbuの版, placeholder: "0.1.1" }
+    validations: { required: true }
+  - type: input
+    id: mac
+    attributes: { label: macOSの版とMacの種類, placeholder: "macOS 26、Apple Silicon" }
+    validations: { required: true }
+  - type: dropdown
+    id: fda
+    attributes: { label: フルディスクアクセス, options: [許可した, 飛ばした, 分からない] }

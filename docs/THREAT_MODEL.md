@@ -28,4 +28,5 @@ Zenbuは「フルディスクアクセス」を持つ。だから、できるこ
 
 - 索引は `~/Library/Application Support/Zenbu/index.bin` に平文で残る（所有者のみ読取可）。同じユーザーで動く別アプリは読める。
 - iCloudの未ダウンロードファイルは `setiopolicy_np` で取得を止めている。実機での確認が必要。
-- 署名用の証明書はGitHubのSecretsにある。`main` に書き込める人は、この署名でアプリを出せる。
+- 署名用の証明書はGitHubのSecretsにある。このリポジトリに書き込める人は、この署名でアプリを出せる。フォークからのPull Requestには渡らない。
+- CIで使うActionsはコミットで固定している。依存ライブラリは `Cargo.lock` で固定し、更新はDependabotのPRで見てから入れる。

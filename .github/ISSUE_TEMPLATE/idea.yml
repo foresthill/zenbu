@@ -1,0 +1,9 @@
+name: 要望・アイデア
+description: こうなったら嬉しい、という話
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: どんなときに困りますか
+      description: 機能の形よりも、困っている場面を教えてください。
+    validations: { required: true }

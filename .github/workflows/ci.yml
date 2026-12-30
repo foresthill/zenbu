@@ -14,9 +14,12 @@ permissions:
 jobs:
   linux:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
       - run: scripts/verify.sh
+      - run: python3 scripts/licenses.py --check
       - name: UI check
         run: |
           npm install --no-save --no-package-lock playwright@1
@@ -24,23 +27,25 @@ jobs:
           node scripts/ui-check.mjs
   mac:
     runs-on: macos-latest
+    timeout-minutes: 40
     outputs:
       signed: ${{ steps.build.outputs.signed }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
       - run: scripts/verify.sh
       - run: cargo clippy -p zenbu-app -- -D warnings
       # Developer ID signing and notarization, with the same secrets as disksage-ai and
-      # nuko-ime. Without them (or on a pull request) the build is only ad-hoc signed.
+      # nuko-ime. Only main gets them; a pull request or a fork builds with an ad-hoc signature.
       - name: Build Zenbu.app
         id: build
         working-directory: app/src-tauri
         env:
-          APPLE_CERTIFICATE: ${{ github.event_name != 'pull_request' && secrets.APPLE_CERTIFICATE || '' }}
-          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_CERTIFICATE: ${{ github.ref == 'refs/heads/main' && secrets.APPLE_CERTIFICATE || '' }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ github.ref == 'refs/heads/main' && secrets.APPLE_CERTIFICATE_PASSWORD || '' }}
+          APPLE_ID: ${{ github.ref == 'refs/heads/main' && secrets.APPLE_ID || '' }}
+          APPLE_PASSWORD: ${{ github.ref == 'refs/heads/main' && secrets.APPLE_PASSWORD || '' }}
+          APPLE_TEAM_ID: ${{ github.ref == 'refs/heads/main' && secrets.APPLE_TEAM_ID || '' }}
         run: |
           if [ -n "$APPLE_CERTIFICATE" ]; then
             for v in APPLE_CERTIFICATE_PASSWORD APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
@@ -81,7 +86,7 @@ jobs:
           target/release/zenbu search 'ext:txt' | head -3
           test -s "$ZENBU_DATA_DIR/index.bin"
           kill $app
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: Zenbu-mac
           path: target/universal-apple-darwin/release/bundle/dmg/*.dmg
@@ -97,8 +102,9 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: Zenbu-mac
       - run: |
