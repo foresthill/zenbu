@@ -1,17 +1,19 @@
-# Zenbu（全部）
+# Zenbu — イチブで、ゼンブ。
 
-Windowsの[Everything](https://www.voidtools.com/)のように、打った瞬間にMac中のファイルが見つかる検索アプリ。
+名前の一部を打った瞬間に、Mac中のファイルが全部見つかる検索アプリ。Windowsの[Everything](https://www.voidtools.com/)に憧れて作りました（提携・公認関係はありません）。
+
+**[ダウンロード](https://github.com/foresthill/zenbu/releases/latest/download/Zenbu.dmg)** ・ [紹介ページ](https://foresthill-mandala.pages.dev/works/zenbu/)
 
 - **速い** — 100万ファイルでも、ほとんどの検索が20ms前後
 - **正確** — Spotlightに頼らず、自前の索引でディスクと一致させる
 - **日本語に強い** — `ガイド`で`がいど`も`ｶﾞｲﾄﾞ`も、Mac特有の濁点分離（NFD）も見つかる。ローマ字の`gaido`でも可
 - **安全** — 読むだけ。ファイルの変更も通信もしない
 
-> 状態: 0.1（開発中）。検索・変更の追従・アプリの起動はmacOSのCIで検証済み。画面操作、⌥⇧Space、プレビュー、フルディスクアクセス、iCloudは実機で未確認。
+> 状態: 0.1（プレビュー版）。検索・変更の追従・アプリの起動はApple SiliconのMacで自動テスト済み。Intel Macでは未確認。漢字の読み（`mitsumori`で`見積`）には未対応。
 
-## 入手（Apple Silicon）
+## 入れ方（macOS 12以降、Apple Silicon / Intel）
 
-Actionsの最新の成功した実行から `Zenbu-mac` をダウンロードし、中のdmgを開いて「アプリケーション」に入れる。Developer ID署名とAppleの公証済み。初回は画面のガイドに沿って「フルディスクアクセス」を1つ許可する。
+[Zenbu.dmg](https://github.com/foresthill/zenbu/releases/latest/download/Zenbu.dmg)を開き、「アプリケーション」に入れて起動する。初回は画面のガイドに沿って「フルディスクアクセス」を1つ許可する。Developer ID署名とAppleの公証済み。
 
 ## ビルド（macOS 12以降）
 

@@ -2,6 +2,7 @@ name: CI
 on:
   push:
     branches: [main]
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
 permissions:
@@ -19,6 +20,8 @@ jobs:
           node scripts/ui-check.mjs
   mac:
     runs-on: macos-latest
+    outputs:
+      signed: ${{ steps.build.outputs.signed }}
     steps:
       - uses: actions/checkout@v4
       - run: scripts/verify.sh
@@ -53,11 +56,12 @@ jobs:
             echo "::warning::APPLE_CERTIFICATE is not set: this build is not notarized"
             unset "${!APPLE_@}"
           fi
-          npx -y @tauri-apps/cli@2.13.1 build
+          rustup target add x86_64-apple-darwin aarch64-apple-darwin
+          npx -y @tauri-apps/cli@2.13.1 build --target universal-apple-darwin
       - name: Gatekeeper accepts the app
         if: steps.build.outputs.signed == 'true'
         run: |
-          app=target/release/bundle/macos/Zenbu.app
+          app=target/universal-apple-darwin/release/bundle/macos/Zenbu.app
           codesign --verify --deep --strict --verbose=2 "$app"
           xcrun stapler validate "$app"
           spctl --assess --type execute --verbose=2 "$app"
@@ -65,7 +69,9 @@ jobs:
         run: |
           export ZENBU_DATA_DIR=$(mktemp -d)
           printf '{"roots":["/usr/share"]}' > "$ZENBU_DATA_DIR/config.json"
-          target/release/bundle/macos/Zenbu.app/Contents/MacOS/zenbu-app & app=$!
+          app=target/universal-apple-darwin/release/bundle/macos/Zenbu.app/Contents/MacOS/zenbu-app
+          lipo "$app" -verify_arch arm64 x86_64
+          "$app" & app=$!
           for _ in $(seq 60); do [ -s "$ZENBU_DATA_DIR/index.bin" ] && break; sleep 1; done
           kill -0 $app
           target/release/zenbu search 'ext:txt' | head -3
@@ -74,4 +80,27 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: Zenbu-mac
-          path: target/release/bundle/dmg/*.dmg
+          path: target/universal-apple-darwin/release/bundle/dmg/*.dmg
+
+  # A tag `v*` puts the tested, notarized dmg into a draft release. A person publishes it.
+  release:
+    if: startsWith(github.ref, 'refs/tags/v') && needs.mac.outputs.signed == 'true'
+    needs: [linux, mac]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Zenbu-mac
+      - run: |
+          version=$(jq -r .version app/src-tauri/tauri.conf.json)
+          [ "v$version" = "$GITHUB_REF_NAME" ] || { echo "::error::tag $GITHUB_REF_NAME, app $version"; exit 1; }
+          # A fixed name keeps releases/latest/download/Zenbu.dmg working.
+          mv Zenbu_*.dmg Zenbu.dmg
+          sha256sum Zenbu.dmg > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "Zenbu $version" \
+            --notes-file docs/RELEASE_NOTES.md Zenbu.dmg SHA256SUMS
