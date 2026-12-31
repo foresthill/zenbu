@@ -1,3 +1,6 @@
+mod menu;
+mod update;
+
 use std::path::Path;
 use std::process::{Command, Stdio};
 use std::sync::RwLock;
@@ -162,6 +165,7 @@ fn main() {
                 })
                 .build(),
         )
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(move |app| {
             if let Err(e) = app.global_shortcut().register(config.hotkey.as_str()) {
                 notice.get_or_insert(format!("ホットキー {} を登録できません: {e}", config.hotkey));
@@ -171,6 +175,8 @@ fn main() {
                 state.start();
             }
             app.manage(state);
+            #[cfg(target_os = "macos")]
+            menu::install(app.handle())?;
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -182,7 +188,18 @@ fn main() {
                 }
             }
         })
-        .invoke_handler(tauri::generate_handler![access, start, search, status, rescan, act, hide])
+        .invoke_handler(tauri::generate_handler![
+            access,
+            start,
+            search,
+            status,
+            rescan,
+            act,
+            hide,
+            update::auto_update,
+            update::update_check,
+            update::update_install
+        ])
         .build(tauri::generate_context!())
         .expect("failed to start")
         .run(|app, event| match event {

@@ -19,6 +19,7 @@ let revision = -1;
 let scanning = true;
 let running = false;
 let again = null;
+let limited = false;
 
 // ---- Searching
 
@@ -168,12 +169,22 @@ async function act(action) {
   }
 }
 
-function notice(text, label = "閉じる", onclick = () => ($("notice").hidden = true)) {
-  const [span, button] = $("notice").children;
+/** Without an action the bar only closes; with one, `later` adds a way to put it off. */
+function notice(text, label = "閉じる", onclick = closeNotice, later = false) {
+  const [span, button, put] = $("notice").children;
   span.textContent = text;
   button.textContent = label;
+  button.hidden = !label;
   button.onclick = onclick;
+  put.hidden = !later;
+  put.onclick = closeNotice;
   $("notice").hidden = false;
+}
+
+/** That some places are left out must stay visible, so it comes back. */
+function closeNotice() {
+  $("notice").hidden = true;
+  if (limited) limitedNotice();
 }
 
 // ---- Events
@@ -278,7 +289,8 @@ function openGuide(page) {
     waiting = setInterval(async () => {
       if (guide.open && (await invoke("access")).allowed) {
         clearInterval(waiting);
-        $("notice").hidden = true;
+        limited = false;
+        closeNotice();
         await invoke("start");
         openGuide("tips");
       }
@@ -289,6 +301,11 @@ function openGuide(page) {
 /** Search without the protected places, and keep saying so. */
 async function startLimited() {
   await invoke("start");
+  limited = true;
+  limitedNotice();
+}
+
+function limitedNotice() {
   notice("書類・デスクトップ・写真などを除いて検索しています。", "すべて検索する", () => openGuide("permission"));
 }
 
@@ -315,7 +332,7 @@ guide.addEventListener("cancel", (e) => {
   e.preventDefault();
   if (!guide.querySelector("[data-page=tips]").hidden) go.done();
 });
-$("help").onclick = () => openGuide("tips");
+$("help").onclick = () => guide.open || openGuide("tips");
 
 async function begin() {
   const { allowed, hotkey } = await invoke("access");
@@ -331,3 +348,44 @@ async function begin() {
   }
 }
 begin().catch((e) => notice(String(e)));
+
+// ---- Software update. The menu calls checkUpdate(true); the page itself never goes online.
+
+const DAY = 24 * 60 * 60 * 1000;
+let updating = false;
+
+async function checkUpdate(asked) {
+  if (updating) return;
+  updating = true;
+  try {
+    if (asked) notice("アップデートを確認しています…", "");
+    const version = await invoke("update_check");
+    localStorage.updateChecked = Date.now();
+    if (version) notice(`新しいZenbu ${version} があります。`, "更新して開き直す", installUpdate, true);
+    else if (asked) notice("お使いのZenbuは最新です。");
+  } catch (e) {
+    if (asked) notice(String(e)); // An unasked check fails quietly and tries again later.
+  } finally {
+    updating = false;
+  }
+}
+
+async function installUpdate() {
+  if (updating) return;
+  updating = true;
+  notice("更新しています。終わると自動で開き直します…", "");
+  try {
+    await invoke("update_install");
+  } catch (e) {
+    notice(String(e));
+  } finally {
+    updating = false;
+  }
+}
+
+async function autoUpdate() {
+  if (guide.open || Date.now() - (localStorage.updateChecked ?? 0) < DAY) return;
+  if (await invoke("auto_update")) checkUpdate(false);
+}
+setTimeout(() => autoUpdate().catch(() => {}), 5000);
+setInterval(() => autoUpdate().catch(() => {}), 60 * 60 * 1000);

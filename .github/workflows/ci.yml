@@ -46,6 +46,9 @@ jobs:
           APPLE_ID: ${{ github.ref == 'refs/heads/main' && secrets.APPLE_ID || '' }}
           APPLE_PASSWORD: ${{ github.ref == 'refs/heads/main' && secrets.APPLE_PASSWORD || '' }}
           APPLE_TEAM_ID: ${{ github.ref == 'refs/heads/main' && secrets.APPLE_TEAM_ID || '' }}
+          # Signs updates. Installed copies accept only what this key signed.
+          TAURI_SIGNING_PRIVATE_KEY: ${{ github.ref == 'refs/heads/main' && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
         run: |
           if [ -n "$APPLE_CERTIFICATE" ]; then
             for v in APPLE_CERTIFICATE_PASSWORD APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
@@ -66,7 +69,14 @@ jobs:
             unset "${!APPLE_@}"
           fi
           rustup target add x86_64-apple-darwin aarch64-apple-darwin
-          npx -y @tauri-apps/cli@2.13.1 build --target universal-apple-darwin
+          if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then updates=true; else updates=false; fi
+          npx -y @tauri-apps/cli@2.13.1 build --target universal-apple-darwin \
+            --config "{\"bundle\":{\"createUpdaterArtifacts\":$updates}}"
+          # One flat folder for the release job.
+          mkdir "$RUNNER_TEMP/out"
+          cd ../../target/universal-apple-darwin/release/bundle
+          cp dmg/*.dmg "$RUNNER_TEMP/out/"
+          if $updates; then cp macos/Zenbu.app.tar.gz macos/Zenbu.app.tar.gz.sig "$RUNNER_TEMP/out/"; fi
       - name: Gatekeeper accepts the app
         if: steps.build.outputs.signed == 'true'
         run: |
@@ -89,7 +99,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: Zenbu-mac
-          path: target/universal-apple-darwin/release/bundle/dmg/*.dmg
+          path: ${{ runner.temp }}/out/
 
   # "Run workflow" with the box ticked puts the tested, notarized dmg into a draft
   # release. A person publishes it, which creates the tag.
@@ -107,10 +117,10 @@ jobs:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: Zenbu-mac
+          path: out
       - run: |
+          sudo apt-get install -y -q minisign
           version=$(jq -r .version app/src-tauri/tauri.conf.json)
-          # A fixed name keeps releases/latest/download/Zenbu.dmg working.
-          mv Zenbu_*.dmg Zenbu.dmg
-          sha256sum Zenbu.dmg > SHA256SUMS
+          (cd out && ../scripts/release-files.sh ../app/src-tauri/tauri.conf.json)
           gh release create "v$version" --draft --target "$GITHUB_SHA" --title "Zenbu $version" \
-            --notes-file docs/RELEASE_NOTES.md Zenbu.dmg SHA256SUMS
+            --notes-file docs/RELEASE_NOTES.md out/*

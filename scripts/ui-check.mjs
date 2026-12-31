@@ -58,10 +58,18 @@ try {
   page.on("pageerror", (e) => problems.push(String(e)));
   page.on("console", (m) => m.type() === "error" && !/404/.test(m.text()) && problems.push(m.text()));
   let access = true;
+  let newer = null;
+  let auto = false;
   await page.exposeFunction("bridge", (cmd, a) => {
     if (cmd === "search") return ask(JSON.stringify(a.request));
     if (cmd === "status") return ask("status");
     if (cmd === "access") return { allowed: access, hotkey: "Alt+Shift+Space" };
+    if (cmd === "auto_update") return auto;
+    if (cmd === "update_check") {
+      acts.push([cmd]);
+      if (newer instanceof Error) throw newer;
+      return newer;
+    }
     acts.push(cmd === "act" ? [a.action, a.path] : [cmd]);
   });
   await page.addInitScript(() => {
@@ -141,6 +149,37 @@ try {
     assert.ok((await page.locator("#list .row").count()) < 60);
     await page.click("[data-sort=size]");
     await page.click("[data-sort=size]");
+  });
+  await step("update: asked, up to date, offline, newer, put off, installed", async () => {
+    const bar = () => page.textContent("#notice span");
+    await page.evaluate(() => checkUpdate(true));
+    assert.match(await bar(), /最新です/);
+    newer = new Error("offline");
+    await page.evaluate(() => checkUpdate(true));
+    assert.match(await bar(), /offline/);
+    newer = "9.9.9";
+    await page.evaluate(() => checkUpdate(true));
+    assert.match(await bar(), /9\.9\.9/);
+    if (shots) await page.screenshot({ path: path.join(shots, "update.png") });
+    await page.click("#notice .later");
+    assert.ok(await page.locator("#notice").isHidden());
+    assert.deepEqual(acts.splice(0), [["update_check"], ["update_check"], ["update_check"]]);
+    await page.evaluate(() => checkUpdate(true));
+    await page.click("#notice button:first-of-type");
+    await page.waitForTimeout(100);
+    assert.deepEqual(acts.splice(0), [["update_check"], ["update_install"]]);
+    await page.evaluate(() => closeNotice());
+  });
+  await step("nothing is checked unasked until turned on, then once a day", async () => {
+    await page.evaluate(() => (delete localStorage.updateChecked, autoUpdate()));
+    assert.deepEqual(acts, []);
+    auto = true;
+    newer = null;
+    for (let i = 0; i < 2; i++) await page.evaluate(() => autoUpdate());
+    await page.waitForTimeout(100);
+    assert.deepEqual(acts.splice(0), [["update_check"]]);
+    assert.ok(await page.locator("#notice").isHidden());
+    auto = false;
   });
   await step("no match, then Escape clears, then hides", async () => {
     await page.fill("#q", "zzzz");

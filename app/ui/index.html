@@ -10,7 +10,7 @@
 <header>
   <input id="q" type="text" placeholder="ファイル名で検索" aria-label="検索" aria-controls="list" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" autofocus>
 </header>
-<div id="notice" hidden><span></span><button type="button"></button></div>
+<div id="notice" hidden><span role="status"></span><button type="button"></button><button type="button" class="later">あとで</button></div>
 <div id="head" class="row">
   <button type="button" data-sort="name">名前</button>
   <button type="button" data-sort="path">場所</button>
@@ -31,7 +31,7 @@
     <p>名前の一部を打つだけで、Macの中のファイルが全部見つかります。</p>
     <ul>
       <li><b>読むのは</b> 名前・場所・日付・サイズだけ</li>
-      <li><b>しないこと</b> 中身を読む、変更する、外へ送信する</li>
+      <li><b>しないこと</b> 中身を読む、変更する、ファイルの情報を外へ送る</li>
     </ul>
     <div class="buttons"><button type="button" class="primary" data-go="next">次へ</button></div>
   </section>
