@@ -1,8 +1,13 @@
-# Zenbu — イチブで、ゼンブ。
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/logo-dark.svg">
+  <img src="docs/logo.svg" alt="Zenbu" width="280">
+</picture>
+
+# イチブで、ゼンブ。
 
 名前の一部を打った瞬間に、Mac中のファイルが全部見つかる検索アプリ。Windowsの[Everything](https://www.voidtools.com/)に憧れて作りました（提携・公認関係はありません）。
 
-**[ダウンロード](https://github.com/foresthill/zenbu/releases/latest/download/Zenbu.dmg)** ・ [紹介ページ](https://foresthill-mandala.pages.dev/works/zenbu/)
+**[ダウンロード](https://github.com/foresthill/zenbu/releases/latest/download/Zenbu.dmg)** ・ [紹介ページ](https://foresthill-mandala.pages.dev/works/zenbu/) ・ [English](https://foresthill-mandala.pages.dev/works/zenbu/en/)
 
 - **速い** — 100万ファイルでも、ほとんどの検索が20ms前後
 - **正確** — Spotlightに頼らず、自前の索引でディスクと一致させる
