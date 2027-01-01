@@ -1,14 +1,27 @@
 //! The menu bar, in Japanese like the rest of the app.
-#![cfg(target_os = "macos")]
+#![cfg_attr(not(target_os = "macos"), allow(dead_code))]
 
 use crate::{run, show, update};
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem as P, Submenu};
 use tauri::{AppHandle, Manager};
 
+struct LabItem(CheckMenuItem<tauri::Wry>);
+
+/// The menu shows what is, not what was clicked: turning it on may need a download first.
+pub fn show_lab(app: &AppHandle, on: bool) {
+    if let Some(item) = app.try_state::<LabItem>() {
+        let _ = item.0.set_checked(on);
+    }
+}
+
 pub fn install(app: &AppHandle) -> tauri::Result<()> {
     let item = |id, text, key: Option<&str>| MenuItem::with_id(app, id, text, true, key);
     let line = || P::separator(app);
     let auto = CheckMenuItem::with_id(app, "auto-update", "1日1回、自動で確認", true, update::is_automatic(app), None::<&str>)?;
+
+    let on = app.state::<crate::App>().config.data_dir.join("lab-guess").exists();
+    let lab = CheckMenuItem::with_id(app, "lab", "類推でも探す（ラボ）", true, on, None::<&str>)?;
+    app.manage(LabItem(lab.clone()));
 
     let zenbu = Submenu::with_items(
         app,
@@ -43,7 +56,7 @@ pub fn install(app: &AppHandle) -> tauri::Result<()> {
             &P::select_all(app, Some("すべてを選択"))?,
         ],
     )?;
-    let view = Submenu::with_items(app, "表示", true, &[&item("rescan", "再スキャン", Some("Cmd+R"))?])?;
+    let view = Submenu::with_items(app, "表示", true, &[&item("rescan", "再スキャン", Some("Cmd+R"))?, &line()?, &lab])?;
     let window = Submenu::with_items(
         app,
         "ウインドウ",
@@ -67,6 +80,10 @@ pub fn install(app: &AppHandle) -> tauri::Result<()> {
             if on {
                 page(app, "checkUpdate(true)");
             }
+        }
+        "lab" => {
+            show_lab(app, app.state::<crate::App>().config.data_dir.join("lab-guess").exists());
+            page(app, "toggleLab().catch((e) => notice(String(e)))");
         }
         "settings" => page(app, "act('settings')"),
         "rescan" => page(app, "$('rescan').click()"),

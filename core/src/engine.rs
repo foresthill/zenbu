@@ -138,6 +138,24 @@ pub struct Engine {
     tx: Sender<Msg>,
 }
 
+/// Lets another thread look at the index without keeping the engine running.
+#[derive(Clone)]
+pub struct Reader(Arc<Shared>);
+
+impl Reader {
+    pub fn read<T>(&self, f: impl FnOnce(&Index) -> T) -> T {
+        f(&self.0.index.read().unwrap())
+    }
+
+    pub fn revision(&self) -> u64 {
+        self.0.revision.load(Ordering::Relaxed)
+    }
+
+    pub fn is_scanning(&self) -> bool {
+        self.0.scanning.load(Ordering::Relaxed)
+    }
+}
+
 pub fn run_search(ix: &Index, r: &Request) -> Response {
     let t = Instant::now();
     let q = match crate::query::parse(&r.query, &home()) {
@@ -192,6 +210,10 @@ impl Engine {
 
     pub fn search(&self, r: &Request) -> Response {
         run_search(&self.shared.index.read().unwrap(), r)
+    }
+
+    pub fn reader(&self) -> Reader {
+        Reader(self.shared.clone())
     }
 
     pub fn status(&self) -> Status {

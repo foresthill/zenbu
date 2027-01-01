@@ -8,7 +8,9 @@ const guide = $("guide");
 const ROW = 26;
 const PAGE = 1000;
 
-let hits = [];
+let exact = []; // What the search found.
+let guesses = []; // What the lab suggests; always kept apart.
+let hits = []; // The rows on screen: one or both of the above.
 let total = 0;
 let selected = 0;
 let limit = PAGE;
@@ -20,6 +22,10 @@ let scanning = true;
 let running = false;
 let again = null;
 let limited = false;
+let only = false; // Showing only the guesses.
+let guessNote = "";
+let guessTimer = null;
+let lab = { on: false, ready: false, percent: null };
 
 // ---- Searching
 
@@ -59,23 +65,38 @@ function show(r, keep) {
     return; // Keep the previous results while a filter is being typed.
   }
   const path = hits[selected]?.path;
-  hits = r.hits;
+  exact = r.hits;
   total = r.total;
+  if (!keep) {
+    guesses = [];
+    only = false;
+  }
+  arrange();
   if (keep) {
     const i = hits.findIndex((h) => h.path === path);
     selected = i >= 0 ? i : Math.min(selected, Math.max(0, hits.length - 1));
   } else {
     selected = 0;
     list.scrollTop = 0;
+    askGuess();
   }
-  space.style.height = `${hits.length * ROW}px`;
-  empty.hidden = hits.length > 0;
   empty.textContent = scanning
     ? "索引を作成しています。初回は少し時間がかかります。"
     : "一致するファイルはありません。\n語を減らすか、ext: や size: などの条件を外してみてください。";
   const ms = (r.micros / 1000).toFixed(1);
   $("count").textContent = `${total.toLocaleString()} 件 · ${ms} ms`;
   draw();
+}
+
+/** Guesses follow a short list. Below a long one nobody would see them, so a button leads there. */
+function arrange() {
+  const line = guesses.length ? [{ line: guessNote ? `もしかして（${guessNote}）` : "もしかして" }] : [];
+  const few = exact.length <= 20;
+  hits = only ? [...line, ...guesses] : few ? [...exact, ...line, ...guesses] : exact;
+  $("guess").hidden = !guesses.length || (few && !only);
+  $("guess").textContent = only ? "検索結果に戻る" : `もしかして ${guesses.length}件`;
+  space.style.height = `${hits.length * ROW}px`;
+  empty.hidden = hits.length > 0;
 }
 
 // ---- Drawing: only the visible rows exist
@@ -86,7 +107,7 @@ function draw() {
   const rows = [];
   for (let i = first; i < last; i++) rows.push(row(hits[i], i));
   space.replaceChildren(...rows);
-  if (last >= hits.length - 50 && hits.length === limit && hits.length < total && limit < 100000) {
+  if (!only && last >= exact.length - 50 && exact.length === limit && limit < total && limit < 100000) {
     limit = Math.min(limit * 4, 100000);
     search(true);
   }
@@ -101,6 +122,12 @@ function cell(cls, text) {
 
 function row(h, i) {
   const e = document.createElement("div");
+  if (h.line) {
+    e.className = "line";
+    e.style.top = `${i * ROW}px`;
+    e.textContent = h.line;
+    return e;
+  }
   e.className = h.dir ? "row dir" : "row";
   e.style.top = `${i * ROW}px`;
   e.dataset.i = i;
@@ -145,7 +172,10 @@ function size(n) {
 
 function select(i) {
   if (!hits.length) return;
-  selected = Math.max(0, Math.min(hits.length - 1, i));
+  i = Math.max(0, Math.min(hits.length - 1, i));
+  // Step over the line between results and guesses.
+  if (hits[i].line) i += i > selected || i === 0 ? 1 : -1;
+  selected = i;
   const top = selected * ROW;
   if (top < list.scrollTop) list.scrollTop = top;
   else if (top + ROW > list.scrollTop + list.clientHeight) list.scrollTop = top + ROW - list.clientHeight;
@@ -212,6 +242,7 @@ document.addEventListener("keydown", (e) => {
     y: cmd && (() => act("preview")),
     c: cmd && e.shiftKey && (() => act("copy")),
     f: cmd && (() => input.select()),
+    g: cmd && !$("guess").hidden && (() => $("guess").click()),
   }[e.key.length === 1 ? e.key.toLowerCase() : e.key];
   if (run) {
     e.preventDefault();
@@ -256,6 +287,71 @@ window.addEventListener("focus", () => {
 
 // ---- Following the index
 
+// ---- Lab: guesses by meaning. Asked for after the results are on screen, never before.
+
+function askGuess() {
+  clearTimeout(guessTimer);
+  const phrase = queryText().trim();
+  // Filters, patterns and quotes say exactly what is wanted.
+  if (!lab.on || !lab.ready || [...phrase].length < 2 || /[:*?"!|/\\]/.test(phrase)) return;
+  guessTimer = setTimeout(async () => {
+    const g = await invoke("guess", { phrase });
+    if (phrase !== queryText().trim()) return;
+    const known = new Set(exact.map((h) => h.path));
+    guesses = g.hits.filter((h) => !known.has(h.path));
+    guessNote = g.note;
+    arrange();
+    if (hits[selected]?.line) selected++;
+    draw();
+  }, 150);
+}
+
+$("guess").onclick = () => {
+  only = !only;
+  arrange();
+  selected = only ? 1 : 0;
+  list.scrollTop = 0;
+  draw();
+  input.focus();
+};
+
+async function followLab() {
+  const was = lab;
+  lab = await invoke("lab_status");
+  const n = (x) => x.toLocaleString();
+  $("lab").hidden = !lab.on || lab.done >= lab.total;
+  $("lab").textContent = `類推の準備中 ${n(lab.done)} / ${n(lab.total)}`;
+  if (lab.percent !== null) notice(`類推のデータをダウンロードしています… ${lab.percent}%`, "");
+  else if (lab.error && lab.error !== was.error) notice(lab.error, "もう一度", downloadLab, true);
+  else if (was.percent != null && lab.on) notice("類推をオンにしました。「税金」や「去年の旅行の写真」のように探せます。");
+  if (lab.ready && !was.ready) askGuess();
+}
+
+const downloadLab = () => invoke("lab_download").catch((e) => notice(String(e)));
+
+/** Called from the menu. */
+async function toggleLab() {
+  lab = await invoke("lab_status");
+  if (lab.percent !== null) return;
+  if (lab.on) {
+    await invoke("lab_set", { on: false });
+    lab = { ...lab, on: false };
+    guesses = [];
+    only = false;
+    arrange();
+    draw();
+    notice("類推をオフにしました。", "データも消す", () => invoke("lab_remove").then(closeNotice, (e) => notice(String(e))), true);
+  } else if (lab.downloaded) {
+    await invoke("lab_set", { on: true });
+    notice("類推をオンにしました。「税金」や「去年の旅行の写真」のように探せます。");
+  } else {
+    const ask = `類推には、約${lab.megabytes}MBのデータが必要です（最初の1回だけ、GitHubから）。計算はこのMacの中で行い、ファイル名は送りません。`;
+    notice(ask, "ダウンロードしてオン", downloadLab, true);
+  }
+}
+
+// ---- The index keeps changing
+
 let shownError = null;
 async function poll() {
   if (!document.hidden) {
@@ -269,6 +365,7 @@ async function poll() {
     $("rescan").textContent = scanning ? `スキャン中 ${s.scanned.toLocaleString()}` : "再スキャン";
     $("rescan").disabled = scanning;
     if (s.error && s.error !== shownError) notice((shownError = s.error));
+    await followLab();
   }
 }
 setInterval(() => poll().catch((e) => notice(String(e))), 500);

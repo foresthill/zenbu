@@ -1,0 +1,38 @@
+# Makes the model file for guesses, and checks our code against the original.
+name: Lab
+on:
+  push:
+    branches: [lab-guess]
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Put the model file into a draft release
+        type: boolean
+        default: false
+permissions:
+  contents: read
+env:
+  REVISION: 24899e5de370b56d179604a007c0d727bf144504
+jobs:
+  model:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - name: Convert
+        run: |
+          python3 -m venv "$RUNNER_TEMP/py" && . "$RUNNER_TEMP/py/bin/activate"
+          pip install -q torch sentence-transformers sentencepiece protobuf
+          python -c "import huggingface_hub as h, os; h.snapshot_download('cl-nagoya/ruri-v3-30m', revision=os.environ['REVISION'], local_dir='ruri', ignore_patterns='results*')"
+          python lab/convert.py ruri guess-model-1.bin
+          python lab/original.py ruri original.json
+          ls -l guess-model-1.bin && shasum -a 256 guess-model-1.bin
+      - name: Check and measure
+        run: |
+          export ZENBU_MODEL=$PWD/guess-model-1.bin ZENBU_MODEL_ORIGINAL=$PWD/original.json
+          cargo test --release -p zenbu-core --test model -- --nocapture --test-threads 1
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: guess-model-1
+          path: guess-model-1.bin

@@ -20,7 +20,7 @@ pub enum Sort {
     Modified,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Clone, Debug, Serialize)]
 pub struct Hit {
     pub name: String,
     pub path: String,

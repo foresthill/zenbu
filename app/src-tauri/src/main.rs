@@ -1,3 +1,4 @@
+mod lab;
 mod menu;
 mod update;
 
@@ -13,6 +14,7 @@ struct App {
     engine: RwLock<Option<Result<Engine, String>>>,
     notice: Option<String>,
     config: Config,
+    lab: lab::Lab,
 }
 
 impl App {
@@ -25,6 +27,8 @@ impl App {
         let config = self.config.clone();
         let config = if allowed(&config) { config } else { privacy::without_protected(config, Path::new(&engine::home())) };
         *slot = Some(Engine::start(config).map_err(|e| format!("起動できません: {e}")));
+        drop(slot);
+        self.start_lab();
     }
 }
 
@@ -170,7 +174,7 @@ fn main() {
             if let Err(e) = app.global_shortcut().register(config.hotkey.as_str()) {
                 notice.get_or_insert(format!("ホットキー {} を登録できません: {e}", config.hotkey));
             }
-            let state = App { engine: RwLock::new(None), notice, config };
+            let state = App { engine: RwLock::new(None), notice, config, lab: lab::Lab::default() };
             if allowed(&state.config) {
                 state.start();
             }
@@ -198,13 +202,19 @@ fn main() {
             hide,
             update::auto_update,
             update::update_check,
-            update::update_install
+            update::update_install,
+            lab::lab_status,
+            lab::lab_set,
+            lab::lab_download,
+            lab::lab_remove,
+            lab::guess
         ])
         .build(tauri::generate_context!())
         .expect("failed to start")
         .run(|app, event| match event {
             RunEvent::Exit => {
                 if let Some(app) = app.try_state::<App>() {
+                    app.stop_lab();
                     if let Some(Ok(e)) = &*app.engine.read().unwrap() {
                         e.stop();
                     }

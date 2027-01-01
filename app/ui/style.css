@@ -40,6 +40,11 @@ header { padding: 10px 12px; background: var(--bar); }
 #list .row { position: absolute; left: 0; right: 0; height: 26px; line-height: 26px; }
 #list .row > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #list .row[aria-selected=true] { background: var(--sel); }
+#list .line {
+  position: absolute; left: 0; right: 0; height: 26px; padding: 0 14px; line-height: 26px;
+  color: var(--mark); background: var(--bar); font-size: 12px; font-weight: 600;
+}
+#guess { color: var(--mark); font-weight: 600; }
 .dir .name { font-weight: 600; }
 .name mark { color: var(--mark); background: var(--mark-bg); border-radius: 2px; }
 /* The end of a path says more than its start, so cut it on the left. */

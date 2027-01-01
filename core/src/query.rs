@@ -222,7 +222,7 @@ fn size(v: &str) -> Result<Option<(u64, u64)>, String> {
     }))
 }
 
-fn date(v: &str, today: NaiveDate) -> Result<Option<(i64, i64)>, String> {
+pub(crate) fn date(v: &str, today: NaiveDate) -> Result<Option<(i64, i64)>, String> {
     let ts = |d: NaiveDate| -> i64 {
         let t = d.and_hms_opt(0, 0, 0).unwrap();
         // Midnight may not exist on a DST change; the next hour does.
