@@ -617,6 +617,88 @@ mod tests {
         assert_eq!(when("13月の資料"), None);
     }
 
+    /// Closeness by shared letters, which is enough to test everything around the model.
+    struct Letters;
+    impl Embed for Letters {
+        fn dim(&self) -> usize {
+            256
+        }
+        fn subjects(&self, texts: &[String]) -> Vec<Vec<f32>> {
+            texts.iter().map(|t| self.question(t)).collect()
+        }
+        fn question(&self, text: &str) -> Vec<f32> {
+            // Every letter has its own pattern of ±1, spread over all components like the real thing.
+            let mut v = vec![0.0f32; 256];
+            for c in text.chars() {
+                let mut x = hash(&c.to_string());
+                for a in &mut v {
+                    x = x.wrapping_mul(0x5851_f42d_4c95_7f2d).wrapping_add(1);
+                    *a += if x >> 63 == 1 { 1.0 } else { -1.0 };
+                }
+            }
+            let length = v.iter().map(|a| a * a).sum::<f32>().sqrt();
+            v.iter().map(|a| a / length).collect()
+        }
+    }
+
+    #[test]
+    fn follows_the_index() {
+        let tmp = tempfile::tempdir().unwrap();
+        let base = tmp.path().canonicalize().unwrap();
+        let home = base.join("home");
+        let put = |p: &str, days_ago: u64| {
+            let f = home.join(p);
+            std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+            let file = std::fs::File::create(f).unwrap();
+            file.set_modified(std::time::SystemTime::now() - Duration::from_secs(days_ago * 86400)).unwrap();
+        };
+        for i in 0..6 {
+            put(&format!("書類/旅行_{i}.pdf"), i);
+        }
+        put("旅行計画.mov", 800);
+        put("Library/旅行A.pdf", 0);
+        put("Library/Mobile Documents/旅行B.pdf", 0);
+        put("app/node_modules/旅行C.pdf", 0);
+        put(".secret/旅行D.pdf", 0);
+        put("../旅行E.pdf", 0);
+        put("会議.pdf", 0);
+
+        let config = crate::Config { roots: vec![base.clone()], data_dir: base.join("data"), ..Default::default() };
+        let engine = crate::Engine::start(config).unwrap();
+        let wait = |ok: &dyn Fn() -> bool| {
+            let until = Instant::now() + Duration::from_secs(20);
+            while !ok() {
+                assert!(Instant::now() < until, "timed out");
+                std::thread::sleep(Duration::from_millis(20));
+            }
+        };
+        let g = Guesser::start(engine.reader(), home.clone(), Box::new(Letters), 1, base.join("data/v.bin"));
+        wait(&|| g.progress().total > 0 && g.progress().done == g.progress().total);
+        let names = |q: &str| g.guess(q).hits.into_iter().map(|h| h.name).collect::<Vec<_>>();
+
+        let got = names("旅行");
+        assert_eq!(got[..3], ["旅行_0.pdf", "旅行_1.pdf", "旅行_2.pdf"]); // The newest three of six.
+        assert_eq!(names("旅行B")[0], "旅行B.pdf"); // iCloud Drive
+        for hidden in ["旅行_3.pdf", "旅行A.pdf", "旅行C.pdf", "旅行D.pdf", "旅行E.pdf", "会議.pdf"] {
+            assert!(!got.contains(&hidden.into()), "{hidden}");
+        }
+        assert_eq!(names("旅行計画の動画"), ["旅行計画.mov"]);
+        assert_eq!(names("今年の旅行計画の動画"), [""; 0]);
+        assert_eq!(names("動画"), ["旅行計画.mov"]);
+        assert_eq!(names("去年"), [""; 0]);
+
+        // A deleted file disappears at once; a new one after the next round.
+        std::fs::remove_file(home.join("書類/旅行_0.pdf")).unwrap();
+        put("海外旅行.pdf", 0);
+        wait(&|| engine.reader().read(|ix| ix.lookup(&home.join("海外旅行.pdf")).is_some()));
+        wait(&|| !names("旅行").contains(&"旅行_0.pdf".into()));
+        g.state.follow(&rayon::ThreadPoolBuilder::new().num_threads(1).build().unwrap());
+        assert!(names("海外旅行").contains(&"海外旅行.pdf".into()));
+        drop(g);
+        assert!(base.join("data/v.bin").exists());
+        engine.stop();
+    }
+
     #[test]
     fn vectors_survive_a_restart_and_reject_damage() {
         let dir = tempfile::tempdir().unwrap();

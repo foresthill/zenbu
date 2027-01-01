@@ -15,8 +15,8 @@ use zenbu_core::guess::{Guesser, Guesses};
 use zenbu_core::{engine, model::Model};
 
 const URL: &str = "https://github.com/foresthill/zenbu/releases/download/guess-model-1/guess-model-1.bin";
-const SIZE: u64 = 0;
-const SHA256: &str = "";
+const SIZE: u64 = 49_130_643;
+const SHA256: &str = "89813caece86621ccdb11a2153d6d5418930cd8530a8fc45944c50a172d9b84b";
 /// Vectors made by another model are not comparable; bump together with the file.
 const TAG: u32 = 1;
 

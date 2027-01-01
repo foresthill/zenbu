@@ -1,8 +1,8 @@
 # Makes the model file for guesses, and checks our code against the original.
 name: Lab
 on:
-  push:
-    branches: [lab-guess]
+  pull_request:
+    paths: [core/src/model.rs, core/src/guess.rs, core/tests/model.rs, lab/**]
   workflow_dispatch:
     inputs:
       release:
@@ -39,7 +39,7 @@ jobs:
 
   # A prerelease, so that releases/latest keeps pointing at the app.
   release:
-    if: inputs.release || contains(github.event.head_commit.message, '[model]')
+    if: inputs.release && github.ref == 'refs/heads/main'
     needs: model
     runs-on: ubuntu-latest
     permissions:

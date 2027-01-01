@@ -223,6 +223,7 @@ try {
     assert.equal(await page.locator("#list [aria-selected=true] .name").textContent(), "御見積書_ガイドライン改訂版.pdf");
     if (shots) await page.screenshot({ path: path.join(shots, "guess.png") });
     await page.fill("#q", "見積");
+    await count(1);
     await page.waitForSelector("#list .line");
     assert.deepEqual(await names(), ["御見積書_ガイドライン改訂版.pdf", "がいどブック.pages"]); // Not twice.
     acts.length = 0;
