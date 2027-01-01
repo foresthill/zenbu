@@ -60,11 +60,22 @@ try {
   let access = true;
   let newer = null;
   let auto = false;
+  const lab = { on: false, downloaded: false, ready: false, megabytes: 48, percent: null, done: 0, total: 0, skipped: 0, error: null };
+  const asked = [];
+  const guessed = (p) => ({ name: path.basename(p), path: path.join(root, p), dir: false, size: 1, mtime: 1767000000, marks: [] });
   await page.exposeFunction("bridge", (cmd, a) => {
     if (cmd === "search") return ask(JSON.stringify(a.request));
     if (cmd === "status") return ask("status");
     if (cmd === "access") return { allowed: access, hotkey: "Alt+Shift+Space" };
     if (cmd === "auto_update") return auto;
+    if (cmd === "lab_status") return lab;
+    if (cmd === "lab_set") return void (lab.on = lab.ready = a.on);
+    if (cmd === "lab_remove") return void (lab.downloaded = false);
+    if (cmd === "lab_download") return void (lab.percent = 0);
+    if (cmd === "guess") {
+      asked.push(a.phrase);
+      return { hits: ["書類/2026/御見積書_ガイドライン改訂版.pdf", "書類/会議/がいどブック.pages"].map(guessed), note: "去年" };
+    }
     if (cmd === "update_check") {
       acts.push([cmd]);
       if (newer instanceof Error) throw newer;
@@ -180,6 +191,69 @@ try {
     assert.deepEqual(acts.splice(0), [["update_check"]]);
     assert.ok(await page.locator("#notice").isHidden());
     auto = false;
+  });
+  await step("lab: off means silent; turning it on asks before downloading", async () => {
+    await page.fill("#q", "gaido ext:pdf");
+    await count(1);
+    await page.fill("#q", "値段の書類");
+    await count(0);
+    await page.waitForTimeout(300);
+    assert.deepEqual(asked, []);
+    await page.evaluate(() => toggleLab());
+    assert.match(await page.textContent("#notice span"), /48MB.*送りません/);
+    assert.equal(lab.percent, null);
+    await page.click("#notice button:first-of-type");
+    await page.waitForFunction(() => /0%/.test(document.querySelector("#notice span").textContent));
+    Object.assign(lab, { percent: null, error: "だめでした" });
+    await page.waitForFunction(() => /だめでした/.test(document.querySelector("#notice span").textContent));
+    await page.click("#notice button:first-of-type");
+    await page.waitForFunction(() => /0%/.test(document.querySelector("#notice span").textContent));
+    Object.assign(lab, { percent: null, error: null, on: true, ready: true, downloaded: true, done: 10, total: 30 });
+    await page.waitForFunction(() => /オンにしました/.test(document.querySelector("#notice span").textContent));
+    assert.match(await page.textContent("#lab"), /10 \/ 30/);
+    lab.done = 30;
+    await page.waitForFunction(() => document.getElementById("lab").hidden);
+  });
+  await step("lab: guesses stay apart, below a short list", async () => {
+    await page.fill("#q", "");
+    await page.fill("#q", "値段の書類");
+    await page.waitForSelector("#list .line");
+    assert.equal(await page.textContent("#list .line"), "もしかして（去年）");
+    assert.match(await page.textContent("#count"), /^0 件/);
+    assert.equal(await page.locator("#list [aria-selected=true] .name").textContent(), "御見積書_ガイドライン改訂版.pdf");
+    if (shots) await page.screenshot({ path: path.join(shots, "guess.png") });
+    await page.fill("#q", "見積");
+    await page.waitForSelector("#list .line");
+    assert.deepEqual(await names(), ["御見積書_ガイドライン改訂版.pdf", "がいどブック.pages"]); // Not twice.
+    acts.length = 0;
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("ArrowUp");
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(100);
+    assert.deepEqual(acts.splice(0).map((a) => path.basename(a[1])), ["がいどブック.pages", "御見積書_ガイドライン改訂版.pdf"]);
+  });
+  await step("lab: below a long list, a button leads to the guesses", async () => {
+    await page.fill("#q", "IMG_");
+    await page.waitForSelector("#guess:not([hidden])");
+    assert.equal(await page.locator("#list .line").count(), 0);
+    await page.keyboard.press("Meta+g");
+    assert.equal((await names()).length, 2);
+    if (shots) await page.screenshot({ path: path.join(shots, "guess-only.png") });
+    await page.click("#guess");
+    assert.equal((await names())[0].slice(0, 4), "IMG_");
+    asked.length = 0;
+    await page.fill("#q", "ext:pdf");
+    await page.waitForTimeout(300);
+    assert.deepEqual(asked, []);
+    await page.evaluate(() => toggleLab());
+    assert.match(await page.textContent("#notice span"), /オフにしました/);
+    await page.click("#notice button:first-of-type");
+    await page.waitForFunction(() => document.getElementById("notice").hidden);
+    assert.equal(lab.downloaded, false);
+    await page.fill("#q", "値段の書類");
+    await page.waitForTimeout(300);
+    assert.deepEqual([asked, acts.splice(0)], [[], []]);
   });
   await step("no match, then Escape clears, then hides", async () => {
     await page.fill("#q", "zzzz");

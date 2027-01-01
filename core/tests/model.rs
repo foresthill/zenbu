@@ -93,11 +93,13 @@ fn measure() {
         for q in d["nothing"].as_array().into_iter().flatten() {
             println!("RESULT nothing {} -> {:?}", q, ask(q.as_str().unwrap()));
         }
-        // Raw closeness, to choose LEAST and SPREAD from (tune only).
-        if set == "tune" {
+        // Raw closeness, to choose LEAST and SPREAD from (by looking at tune only).
+        {
             let files: Vec<&str> = d["files"].as_array().unwrap().iter().map(|f| f.as_str().unwrap()).collect();
+            println!("RESULT largest component {:.2}", m.subjects(&files.iter().map(|f| f.to_string()).collect::<Vec<_>>()).iter().flatten().fold(0f32, |a, b| a.max(b.abs())));
             let vs = m.subjects(&files.iter().map(|f| f.rsplit_once('.').unwrap().0.to_string()).collect::<Vec<_>>());
-            for q in queries {
+            let nothing = d["nothing"].as_array().into_iter().flatten().map(|q| serde_json::json!([q, []]));
+            for q in queries.iter().cloned().chain(nothing) {
                 let v = m.question(q[0].as_str().unwrap());
                 let mut s: Vec<(f32, &str)> = vs.iter().zip(&files).map(|(x, f)| (x.iter().zip(&v).map(|(a, b)| a * b).sum(), *f)).collect();
                 s.sort_by(|a, b| b.0.total_cmp(&a.0));

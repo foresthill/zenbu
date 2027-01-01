@@ -28,8 +28,8 @@ const LIMIT: usize = 20;
 const PER_SUBJECT: usize = 3;
 const SETTLE: Duration = Duration::from_secs(60);
 const MAGIC: &[u8; 8] = b"ZVECS\x00\x00\x01";
-/// Vector components are about ±0.25 at most; this maps them onto a byte.
-const SCALE: f32 = 512.0;
+/// Maps vector components, rarely beyond ±0.3, onto a byte.
+const SCALE: f32 = 400.0;
 
 /// Turns phrases into vectors of length 1.
 pub trait Embed: Send + Sync {
@@ -43,11 +43,22 @@ impl Embed for crate::model::Model {
         self.dim()
     }
     fn subjects(&self, texts: &[String]) -> Vec<Vec<f32>> {
-        self.embed(&texts.iter().map(|t| format!("検索文書: {t}")).collect::<Vec<_>>())
+        let mut v = self.embed(&texts.iter().map(|t| format!("検索文書: {t}")).collect::<Vec<_>>());
+        v.iter_mut().for_each(|v| apart(v, &self.centres[0]));
+        v
     }
     fn question(&self, text: &str) -> Vec<f32> {
-        self.embed(&[format!("検索クエリ: {text}")]).remove(0)
+        let mut v = self.embed(&[format!("検索クエリ: {text}")]).remove(0);
+        apart(&mut v, &self.centres[1]);
+        v
     }
+}
+
+/// Takes out what every phrase shares, so that only the differences are compared.
+fn apart(v: &mut [f32], centre: &[f32]) {
+    v.iter_mut().zip(centre).for_each(|(a, c)| *a -= c);
+    let length = v.iter().map(|a| a * a).sum::<f32>().sqrt().max(1e-6);
+    v.iter_mut().for_each(|a| *a /= length);
 }
 
 // ---- What a file is about
@@ -558,8 +569,8 @@ impl State {
 }
 
 /// Guesses further than this from the best one are noise (see lab/README.md).
-const SPREAD: f32 = 0.08;
-const LEAST: f32 = 0.3;
+const SPREAD: f32 = 0.15;
+const LEAST: f32 = 0.2;
 
 #[cfg(test)]
 mod tests {

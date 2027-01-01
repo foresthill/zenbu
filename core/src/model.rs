@@ -27,6 +27,8 @@ pub struct Model {
     embedding_norm: Vec<f32>,
     layers: Vec<Layer>,
     final_norm: Vec<f32>,
+    /// What all subjects, and all questions, have in common.
+    pub centres: [Vec<f32>; 2],
 }
 
 struct Layer {
@@ -125,11 +127,12 @@ impl Model {
             })
             .collect::<io::Result<_>>()?;
         let final_norm = r.f16s(dim)?;
+        let centres = [r.f32s(dim)?, r.f32s(dim)?];
         if !r.0.is_empty() {
             return Err(bad("the model file is damaged"));
         }
         #[rustfmt::skip]
-        return Ok(Model { dim, heads, pieces, longest, unknown, bytes, bos: bos as u32, eos: eos as u32, embedding, scale, embedding_norm, layers, final_norm });
+        return Ok(Model { dim, heads, pieces, longest, unknown, bytes, bos: bos as u32, eos: eos as u32, embedding, scale, embedding_norm, layers, final_norm, centres });
     }
 
     pub fn dim(&self) -> usize {
