@@ -15,7 +15,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "PUBKEY",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDU5MEFENkQ5QjY2MUE2QTgKUldTb3BtRzIyZFlLV2RZWUVMd1Q0SkIyMzcvN3BScDhZZHc0RllaTHVTOXNrSm9sWDA1Wk5ZTDMK",
       "requireSignedVersion": true,
       "endpoints": ["https://github.com/foresthill/zenbu/releases/latest/download/latest.json"]
     }
